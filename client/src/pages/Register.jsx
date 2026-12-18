@@ -14,6 +14,8 @@ function Register() {
   const handleRegister = async (e) => {
     e.preventDefault();
 
+    console.log("REGISTER BUTTON CLICKED");
+
     try {
       const res = await API.post("/auth/register", {
         name,

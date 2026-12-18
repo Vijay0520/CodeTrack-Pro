@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const sendEmail = require("../utils/sendEmail");
@@ -51,7 +52,10 @@ const jwt = require("jsonwebtoken");
         email: user.email,
       },
     });
-  } catch (error) {
+  }    catch (error) {
+    console.error("LOGIN ERROR:", error);
+    console.error(error.stack);
+
     res.status(500).json({
       message: error.message,
     });
@@ -59,11 +63,17 @@ const jwt = require("jsonwebtoken");
 };
 
 const registerUser = async (req, res) => {
+  console.log("🔥 REGISTER API HIT");
   try {
     console.log("1. Request received");
 
     const { name, email, password } = req.body;
     console.log("2. Body:", { name, email });
+
+    console.log("Mongoose State:", mongoose.connection.readyState);
+console.log("User DB:", User.db.name);
+console.log("Same Connection:", User.db === mongoose.connection);
+console.log("Model Collection:", User.collection.name);
 
     const existingUser = await User.findOne({ email });
     console.log("3. Existing user checked");
@@ -187,20 +197,21 @@ const changePassword = async (req, res) => {
 
 const forgotPassword = async (req, res) => {
   try {
-    console.log("BODY:", req.body);
+    console.log("1. Forgot password request received");
 
     const { email } = req.body;
 
-    console.log("EMAIL RECEIVED:", email);
+    if (!email) {
+      return res.status(400).json({
+        message: "Email is required",
+      });
+    }
 
-    const users = await User.find().select("email");
-    console.log("ALL USERS:", users);
+    console.log("2. Searching user:", email);
 
     const user = await User.findOne({
       email: email.toLowerCase().trim(),
     });
-
-    console.log("FOUND USER:", user);
 
     if (!user) {
       return res.status(404).json({
@@ -208,26 +219,25 @@ const forgotPassword = async (req, res) => {
       });
     }
 
-    // rest of your code...
-    // Generate random token
+    console.log("3. User found");
+
     const resetToken = crypto.randomBytes(32).toString("hex");
 
-    // Hash the token before storing
     const hashedToken = crypto
       .createHash("sha256")
       .update(resetToken)
       .digest("hex");
 
-    // Save token & expiry
     user.resetPasswordToken = hashedToken;
-    user.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
+    user.resetPasswordExpire = Date.now() + 10 * 60 * 1000;
 
-    await user.save({ validateBeforeSave: false });
+    await user.save();
 
-    // Reset URL
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+    console.log("4. Reset token saved");
 
-    // Email message
+    const resetUrl =
+      `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+
     const message = `
 You requested a password reset.
 
@@ -238,18 +248,25 @@ ${resetUrl}
 If you didn't request this, please ignore this email.
 `;
 
+    console.log("5. Starting email delivery");
+
     await sendEmail({
       email: user.email,
       subject: "CodeTrack-Pro Password Reset",
       message,
     });
 
-    res.status(200).json({
+    console.log("6. Email delivery completed");
+
+    return res.status(200).json({
       message: "Password reset email sent successfully",
     });
+
   } catch (error) {
-    res.status(500).json({
-      message: error.message,
+    console.error("FORGOT PASSWORD ERROR:", error);
+
+    return res.status(500).json({
+      message: "Unable to send password reset email",
     });
   }
 };
@@ -273,20 +290,24 @@ const resetPassword = async (req, res) => {
       });
     }
 
+    // Assign new password
+    // User.js middleware automatically hashes it
     user.password = req.body.password;
+
+    // Clear reset token
     user.resetPasswordToken = null;
     user.resetPasswordExpire = null;
 
-   console.log("User document:", user);
-console.log("User object:", user.toObject());
-
-await user.save({ validateBeforeSave: false });
+    await user.save();
 
     res.status(200).json({
       success: true,
       message: "Password reset successful",
     });
+
   } catch (error) {
+    console.error("RESET PASSWORD ERROR:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,

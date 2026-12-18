@@ -36,27 +36,26 @@ app.get("/api/profile", authMiddleware, (req, res) => {
   });
 });
 
-// Connect to MongoDB
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("✅ MongoDB Connected");
-    
-  })
-  .catch((err) => {
-    console.log("❌ MongoDB Connection Error:", err.message);
-  });
-
-// Test Route
-app.get("/", (req, res) => {
-  res.send("CodeTrack-Pro Backend is Running 🚀");
-});
-
-const User = require("./models/User");
-
-
+// Connect to MongoDB and start the server only after successful connection
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server is running on port ${PORT}`);
-});
+const startServer = async () => {
+  try {
+    await mongoose.connect(process.env.MONGO_URI);
+
+    console.log("Ready State:", mongoose.connection.readyState);
+console.log("Database:", mongoose.connection.name);
+console.log("Host:", mongoose.connection.host);
+
+    console.log("✅ MongoDB Connected");
+
+    app.listen(PORT, () => {
+      console.log(`🚀 Server is running on port ${PORT}`);
+    });
+  } catch (err) {
+    console.error("❌ MongoDB Connection Error:", err.message);
+    process.exit(1);
+  }
+};
+
+startServer();

@@ -1,6 +1,7 @@
+
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 
 const ResetPassword = () => {
@@ -18,20 +19,27 @@ const ResetPassword = () => {
       return toast.error("Passwords do not match");
     }
 
+    if (password.length < 6) {
+      return toast.error("Password must contain at least 6 characters");
+    }
+
     try {
       setLoading(true);
 
+      const API_URL = import.meta.env.VITE_API_URL;
+
       const { data } = await axios.post(
-        `https://codetrack-pro-backend.onrender.com/api/auth/reset-password/${token}`,
+        `${API_URL}/api/auth/reset-password/${token}`,
         { password }
       );
 
       toast.success(data.message);
 
-      navigate("/login");
+      navigate("/");
+
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Something went wrong"
+        error.response?.data?.message || "Password reset failed"
       );
     } finally {
       setLoading(false);
@@ -55,6 +63,7 @@ const ResetPassword = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
+            minLength={6}
           />
 
           <input
@@ -69,12 +78,18 @@ const ResetPassword = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 text-white p-3 rounded hover:bg-blue-700"
+            className="w-full bg-blue-600 text-white p-3 rounded hover:bg-blue-700 disabled:opacity-50"
           >
             {loading ? "Resetting..." : "Reset Password"}
           </button>
 
         </form>
+
+        <p className="text-center mt-4">
+          <Link to="/" className="text-blue-600 hover:underline">
+            Back to Login
+          </Link>
+        </p>
 
       </div>
     </div>
